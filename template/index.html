@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Video Storyboard</title>
+<meta name="claude:search" content="A dark, one-screen video editing suite that plays a video with planned overlays drawn on top. People drag overlay blocks on a timeline to retime them, switch between cuts, and leave timed notes for teammates or Claude. It resembles a lightweight non-linear editor or animatic tool, with sample placeholder footage.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500&display=swap");
+/* Layout: a one-screen editing suite. Stage and inspector on top, transport, then the timeline across the full width.
+   Dark by choice, like any video editor: one look, every color set explicitly. */
+:root {
+  color-scheme: dark;
+  --bg: #000d16;
+  --panel: #05121b;
+  --raise: #0b1a24;
+  --line: #1b2e36;
+  --line-soft: rgba(255, 255, 255, 0.07);
+  --text: #ffffff;
+  --muted: #999ea2;
+  --faint: #6b777e;
+  --accent: #8ab4ff;      /* set from storyboard.config.js */
+  --product: #3bcdcc;
+  --animation: #f693ff;
+  --video: #4bc3ff;
+  --graphic: #c9cede;
+  --note: #ffc46b;        /* internal note */
+  --danger: #ff7a80;
+  --font-ui: Inter, -apple-system, BlinkMacSystemFont, "avenir next", "segoe ui", "helvetica neue", arial, sans-serif;
+  --font-mono: "Roboto Mono", Menlo, Consolas, Monaco, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body {
+  background: var(--bg); color: var(--text); font: 14px/1.4 var(--font-ui);
+  overflow: hidden;
+}
+button, input, textarea, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid #4285f4; outline-offset: 2px; }
+
+.app {
+  height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 10px;
+  padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* Top bar */
+.topbar { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.topbar h1 { font-size: 16px; font-weight: 500; margin: 0; letter-spacing: -0.02em; white-space: nowrap; }
+.topbar .spacer { flex: 1; }
+.status { font: 12px var(--font-mono); color: var(--muted); white-space: nowrap; }
+.status[data-tone="warn"] { color: var(--note); }
+.status[data-tone="bad"] { color: var(--danger); }
+
+.seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 0; padding: 2px; gap: 2px; }
+.seg button { border: 0; background: transparent; padding: 4px 10px; border-radius: 0; color: var(--muted); font-size: 13px; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: var(--raise); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); }
+.seg button:hover { color: var(--text); }
+
+.btn { border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.04); border-radius: 0; padding: 5px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.btn:hover { background: var(--raise); }
+.btn.primary { background: var(--accent); color: #000d16; border-color: transparent; font-weight: 500; }
+.btn.danger { color: var(--danger); }
+.btn.danger.armed { background: var(--danger); color: #2a0b0d; border-color: transparent; font-weight: 500; }
+.btn svg { width: 14px; height: 14px; }
+
+/* Main row */
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 10px; min-height: 0; }
+.stage-wrap { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage {
+  position: relative; aspect-ratio: 16 / 9; width: 100%; max-height: 100%; max-width: 100%;
+  background: #05070c; border-radius: 0; overflow: hidden; container-type: size;
+  box-shadow: 0 0 0 1px var(--line-soft);
+}
+/* keep the stage 16:9 inside whatever height is left */
+@supports (width: 1cqh) { .stage-wrap { container-type: size; } .stage { width: min(100cqw, 100cqh * 16 / 9); height: auto; } }
+.stage video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #05070c; }
+/* the video never moves: right-side overlays sit on top of it, over a soft shade */
+.stage .loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font: 13px var(--font-mono); }
+
+.layer { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+/* Captions: white text straight on the picture, no box, lighter weight; a soft dark fade at the
+   bottom of the frame keeps it legible. */
+.captions {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 9% 7.5% 2.8%; display: flex; justify-content: center; z-index: 3; pointer-events: none;
+  background: linear-gradient(180deg, rgba(4,6,10,0) 0%, rgba(4,6,10,.35) 45%, rgba(4,6,10,.62) 100%);
+  transition: opacity .2s;
+}
+.captions:has(span:empty) { opacity: 0; }
+/* burned-in captions never move */
+.captions span {
+  max-width: 70%; text-align: center; font: 300 2.15cqw/1.25 var(--font-ui); color: #fff; letter-spacing: -0.005em;
+  text-shadow: 0 .1cqw .6cqw rgba(0,0,0,.35); text-wrap: balance;
+}
+.captions span:empty { display: none; }
+
+/* Inspector */
+.inspector { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 0; min-height: 0; overflow: auto; display: flex; flex-direction: column; }
+.inspector header { display: flex; align-items: center; gap: 8px; padding: 12px 12px 8px; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+.inspector header h2 { margin: 0; font-size: 13px; font-weight: 500; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inspector .body { padding: 4px 12px 14px; display: flex; flex-direction: column; gap: 14px; }
+.field { display: flex; flex-direction: column; gap: 6px; }
+.field > label, .field > .label { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.field input[type=text], .field textarea, .field input[type=number] {
+  background: var(--bg); border: 1px solid var(--line); border-radius: 0; padding: 6px 8px; width: 100%; min-width: 0;
+}
+.field textarea { min-height: 84px; resize: vertical; line-height: 1.45; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pair .field input { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.timefield { display: flex; gap: 4px; }
+.timefield button { border: 1px solid var(--line); background: var(--raise); border-radius: 0; padding: 0 6px; color: var(--muted); font-size: 11px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.choices button { border: 1px solid var(--line); background: var(--bg); border-radius: 0; padding: 7px 8px; text-align: left; font-size: 13px; display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.choices button[aria-pressed="true"] { color: var(--text); border-color: var(--c, var(--accent)); box-shadow: inset 0 0 0 1px var(--c, var(--accent)); }
+.dot { width: 9px; height: 9px; border-radius: 0; background: var(--c); flex: none; }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+
+.outline { list-style: none; margin: 0; padding: 0 6px 10px; }
+.outline li button { width: 100%; display: grid; grid-template-columns: 74px 10px minmax(0,1fr); gap: 8px; align-items: center; text-align: left; border: 0; background: transparent; padding: 7px 6px; border-radius: 0; }
+.outline li button:hover { background: var(--raise); }
+.outline li button[aria-current="true"] { background: var(--raise); }
+.outline .tc { font: 12px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.outline .ttl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.outline .ttl.notetext { color: var(--note); }
+.who { font: 600 10px var(--font-mono); text-transform: uppercase; letter-spacing: .06em; margin-right: 6px; opacity: .8; }
+
+.seg.audience { align-self: flex-start; }
+.seg.audience { flex-wrap: wrap; }
+
+/* audience colors come from storyboard.config.js: each note element carries --ac */
+.outline .ttl.notetext { color: var(--ac, var(--note)); }
+.outline li button:has(.who.ext) { grid-template-columns: 74px 10px minmax(0,1fr) auto; }
+.who.ext { color: var(--ac); margin: 0; }
+.seg.audience button[aria-pressed="true"] { color: var(--ac); box-shadow: inset 0 0 0 1px var(--ac); }
+.pin { background: var(--ac, var(--note)); }
+.block.has-note::after { background: var(--ac, var(--note)); }
+.guide .sw { background: var(--ac); color: #10131c; }
+/* Notes for Claude */
+.field:has(.claude-send) > label { color: var(--accent); }
+.field:has(.claude-send) textarea { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+.claude-send { display: flex; align-items: flex-start; gap: 10px; }
+.claude-send .hint { flex: 1; min-width: 0; }
+.hint { font-size: 11.5px; line-height: 1.4; color: var(--muted); }
+.field.reply { border-left: 2px solid var(--accent); padding-left: 10px; }
+.field.reply > label { color: var(--accent); }
+.reply-text { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text); white-space: pre-wrap; }
+.hint[data-tone="warn"] { color: var(--note); }
+/* images on notes */
+.note-imgs .thumbs { display: flex; flex-wrap: wrap; gap: 8px; }
+.note-imgs .thumbs:empty { display: none; }
+.note-imgs .thumb { position: relative; width: 76px; height: 56px; border-radius: 0; overflow: hidden; border: 1px solid var(--line); background: var(--bg); }
+.note-imgs .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.note-imgs .thumb.missing img { visibility: hidden; }
+.note-imgs .thumb.missing::after { content: 'Image missing'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; color: var(--muted); }
+.note-imgs .thumb .x { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: 0; background: rgba(0,0,0,.7); color: #fff; font-size: 14px; line-height: 1; cursor: pointer; padding: 0; }
+.note-imgs .img-row { display: flex; align-items: center; gap: 10px; }
+.note-imgs .img-row .btn { cursor: pointer; }
+.empty { color: var(--muted); padding: 18px 12px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+/* Transport */
+.transport { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.play { width: 34px; height: 34px; border-radius: 50%; border: 0; background: var(--text); color: var(--bg); display: grid; place-items: center; }
+.play svg { width: 14px; height: 14px; }
+.timecode { font: 13px var(--font-mono); font-variant-numeric: tabular-nums; color: var(--muted); min-width: 132px; }
+.timecode b { color: var(--text); font-weight: 500; }
+.transport .spacer { flex: 1; }
+.zoom { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; }
+.zoom input { width: 90px; }
+
+/* Timeline */
+.timeline { background: var(--panel); border: 1px solid var(--line-soft); border-radius: 0; display: grid; grid-template-columns: 76px minmax(0,1fr); overflow: hidden; }
+.lanes-labels { border-right: 1px solid var(--line-soft); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+.lanes-labels div { display: flex; align-items: center; padding-left: 10px; border-bottom: 1px solid var(--line-soft); }
+.scroller { overflow-x: auto; overflow-y: hidden; position: relative; }
+.track { position: relative; min-width: 100%; }
+.ruler { height: 22px; position: relative; border-bottom: 1px solid var(--line-soft); cursor: ew-resize; }
+.ruler .tick { position: absolute; top: 12px; bottom: 0; width: 1px; background: var(--line); }
+.ruler .tick.major { top: 6px; background: var(--faint); }
+.ruler .lbl { position: absolute; top: 3px; font: 10px var(--font-mono); color: var(--muted); transform: translateX(4px); }
+.lane { position: relative; border-bottom: 1px solid var(--line-soft); }
+.lane.notes { height: 26px; }
+.lane.caps { height: 30px; }
+.block {
+  position: absolute; height: 26px; border-radius: 0; background: color-mix(in srgb, var(--c) 22%, var(--raise)); border: 1px solid color-mix(in srgb, var(--c) 70%, transparent);
+  color: var(--text); font-size: 12px; display: flex; align-items: center; padding: 0 8px; gap: 6px; overflow: hidden; white-space: nowrap; cursor: grab; touch-action: none; user-select: none;
+}
+.block .t { overflow: hidden; text-overflow: ellipsis; }
+.block.placeholder { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, var(--raise)) 0 6px, var(--raise) 6px 12px); }
+.block.off { opacity: .45; background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(255,255,255,.08) 6px 12px); }
+.block.off .t { text-decoration: line-through; }
+.block.v-real::before, .block.v-mock::before { content: attr(data-v); }
+.block.v-real { box-shadow: inset 0 -2px 0 #3ccece; }
+.block.v-mock { box-shadow: inset 0 -2px 0 #f894ff; }
+.block.has-note::after { content: ""; position: absolute; top: 3px; right: 3px; width: 6px; height: 6px; border-radius: 50%; }
+.block[aria-selected="true"] { box-shadow: 0 0 0 2px var(--text); z-index: 2; }
+.block .h { position: absolute; top: 0; bottom: 0; width: 7px; cursor: ew-resize; }
+.block .h.l { left: 0; } .block .h.r { right: 0; }
+.pin { position: absolute; top: 4px; width: 18px; height: 18px; margin-left: -9px; border-radius: 0; color: #10131c; display: grid; place-items: center; cursor: grab; touch-action: none; font: 600 10px var(--font-mono); }
+.pin[aria-selected="true"] { box-shadow: 0 0 0 2px var(--text); }
+.pin.done { opacity: .75; font-size: 11px; }
+.cap { position: absolute; top: 4px; bottom: 4px; border-radius: 0; background: var(--raise); color: var(--muted); font-size: 11px; padding: 0 6px; display: flex; align-items: center; overflow: hidden; white-space: nowrap; border: 1px solid var(--line-soft); cursor: pointer; }
+.cap.on { color: var(--text); border-color: var(--faint); }
+.playhead { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); pointer-events: none; z-index: 5; }
+.playhead::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top: 7px solid var(--text); }
+.timeline-empty { position: absolute; inset: 22px 0 0; display: grid; place-items: center; z-index: 4; }
+
+@media (max-width: 860px) {
+  body { overflow: auto; }
+  .app { height: auto; grid-template-rows: auto auto auto auto; }
+  .main { grid-template-columns: 1fr; }
+  .topbar { flex-wrap: wrap; }
+  .stage-wrap { container-type: normal; }
+  .stage { width: 100%; }
+  .inspector { max-height: 60vh; }
+  .zoom { display: none; }
+}
+/* export dialog: a cue sheet per audience, to paste into an email, doc or sheet */
+.export { position: fixed; inset: 0; z-index: 40; background: rgba(4,6,12,.7); display: grid; place-items: center; padding: 16px; }
+.export-card { width: min(640px, 100%); max-height: calc(100vh - 32px); display: flex; flex-direction: column; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+.export-card header { display: flex; align-items: center; gap: 8px; }
+.export-card h2 { margin: 0; font-size: 15px; font-weight: 500; flex: 1; }
+.export-card textarea { min-height: 300px; flex: 1; resize: vertical; background: var(--bg); border: 1px solid var(--line); border-radius: 0; padding: 10px; font: 12.5px/1.5 var(--font-mono); color: var(--text); }
+.export-card .actions { align-items: center; }
+/* cut in: a hard cut to a tighter framing, only on overlays set to "Cut in". Scaled enough that no edge shows. */
+.stage.cut-in video { transform: scale(1.25); }
+.stage.cut-in.cut-right video { transform: translateX(-12%) scale(1.3); }
+/* first-visit guide: dims the page and spotlights the timeline and the Note button */
+.guide { position: fixed; inset: 0; z-index: 50; }
+.guide[hidden] { display: none; }
+.guide svg.dim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.guide svg.dim path { fill: rgba(4,6,12,.78); fill-rule: evenodd; }
+.guide .ring { position: absolute; border: 2px solid var(--accent); border-radius: 0; pointer-events: none; }
+.guide .tip { position: absolute; width: 300px; max-width: calc(100vw - 32px); background: var(--panel); border: 1px solid var(--accent); border-radius: 0; padding: 12px 14px; line-height: 1.45; }
+.guide .tip b { display: block; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+.guide .tip p { margin: 0; color: var(--muted); }
+.guide .tip ul { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.guide .tip li { display: grid; grid-template-columns: 18px 1fr; gap: 8px; align-items: center; }
+.guide kbd { font: 600 11px var(--font-mono); background: var(--raise); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 0; padding: 1px 5px; color: var(--text); }
+.guide .sw { width: 16px; height: 16px; border-radius: 0; display: grid; place-items: center; font: 600 9px var(--font-mono); }
+.guide .head { position: absolute; left: 35%; top: 22%; transform: translateX(-50%); text-align: center; width: min(400px, calc(100vw - 32px)); background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 20px 22px 18px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent), 0 18px 50px rgba(0,0,0,.6); }
+.guide .head h2 { margin: 0 0 6px; font-size: 20px; font-weight: 500; letter-spacing: -0.01em; }
+.guide .head p { margin: 0 0 16px; color: var(--muted); line-height: 1.45; }
+@media (prefers-reduced-motion: reduce) { .stage video, .captions { transition: none; } }
+</style>
+<link rel="stylesheet" href="scenes.css">
+
+<div class="app" id="app">
+  <div class="topbar">
+    <h1 id="appTitle">Video Storyboard</h1>
+    <div class="seg" role="group" aria-label="Cut" id="cutSwitch"></div>
+    <div class="spacer"></div>
+    <span class="status" id="status">Loading</span>
+    <button class="btn" type="button" id="exportOpen">Export notes</button>
+    <button class="btn" type="button" id="guideOpen">How to use</button>
+  </div>
+
+  <div class="main">
+    <div class="stage-wrap">
+      <div class="stage" id="stage">
+        <video id="video" playsinline preload="auto"></video>
+        <div class="reframe-shade"></div>
+        <div class="loading" id="videoLoading">Loading video</div>
+        <div class="layer" id="overlayLayer"></div>
+        <div class="captions" id="captions"><span id="captionText"></span></div>
+      </div>
+    </div>
+    <aside class="inspector" id="inspector" aria-label="Inspector"></aside>
+  </div>
+
+  <div class="transport">
+    <button class="play" id="playBtn" type="button" aria-label="Play">
+      <svg viewBox="0 0 16 16" id="playIcon"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>
+    </button>
+    <span class="timecode" id="timecode"><b>0:00.0</b> / 0:00.0</span>
+    <div class="seg" role="group" aria-label="Captions">
+      <button type="button" id="capToggle" aria-pressed="true">Captions</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" type="button" id="addOverlay"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>Overlay</button>
+    <button class="btn" type="button" id="addNote"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>Note</button>
+    <label class="zoom">Zoom <input type="range" id="zoom" min="1" max="5" step="0.25" value="1"></label>
+  </div>
+
+  <div class="timeline" id="timeline">
+    <div class="lanes-labels" id="laneLabels"></div>
+    <div class="scroller" id="scroller">
+      <div class="track" id="track"></div>
+    </div>
+  </div>
+</div>
+
+<div class="export" id="exportBox" role="dialog" aria-modal="true" aria-labelledby="exportTitle" hidden>
+  <div class="export-card">
+    <header><h2 id="exportTitle">Export notes</h2><button class="btn" type="button" id="exportClose">Close</button></header>
+    <div class="seg audience" role="group" aria-label="Notes for" id="exportWho"></div>
+    <p class="hint" id="exportCount"></p>
+    <textarea id="exportText" readonly spellcheck="false"></textarea>
+    <div class="actions"><button class="btn primary" type="button" id="exportCopy">Copy</button><button class="btn" type="button" id="exportCsv">Copy as CSV</button><span class="hint" id="exportMsg" aria-live="polite"></span></div>
+  </div>
+</div>
+
+<div class="guide" id="guide" role="dialog" aria-modal="true" aria-labelledby="guideTitle" hidden>
+  <svg class="dim" aria-hidden="true"><path id="guideDim"/></svg>
+  <div class="ring" id="ringTimeline"></div>
+  <div class="ring" id="ringNote"></div>
+  <div class="ring" id="ringCut"></div>
+  <div class="head">
+    <h2 id="guideTitle">How to use this storyboard</h2>
+    <p>A few things to know, highlighted on the page.</p>
+    <button class="btn primary" type="button" id="guideClose">Got it</button>
+  </div>
+  <div class="tip" id="tipCut">
+    <b>Switch videos up here</b>
+    <p>Each cut keeps its own overlays and notes.</p>
+  </div>
+  <div class="tip" id="tipTimeline">
+    <b>Click the timeline to jump around</b>
+    <p>Click anywhere on it to go to that moment. <kbd>Space</kbd> plays and pauses. Drag an overlay to move it, or its edges to retime it.</p>
+  </div>
+  <div class="tip" id="tipNote">
+    <b>Click + Note to leave a note</b>
+    <p>It lands at that moment. Then pick who it's for:</p>
+    <ul id="guideAudiences"></ul>
+  </div>
+</div>
+
+<script src="storyboard.config.js"></script>
+<script src="scenes.js"></script>
+<script src="storyboard.js"></script>

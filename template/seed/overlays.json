@@ -1,0 +1,154 @@
+[
+ {
+  "id": "S01",
+  "cut": "main",
+  "kind": "overlay",
+  "start": 0.4,
+  "end": 4.4,
+  "what": "graphic",
+  "where": "around",
+  "title": "Name card",
+  "scene": "title-card",
+  "props": {
+   "name": "Your Name",
+   "role": "Role, Company"
+  },
+  "opacity": 1,
+  "note": ""
+ },
+ {
+  "id": "S07",
+  "cut": "main",
+  "kind": "overlay",
+  "start": 6.4,
+  "end": 9.6,
+  "what": "graphic",
+  "where": "right",
+  "title": "Cut-in example",
+  "scene": "callout",
+  "props": {
+   "kicker": "Cut in",
+   "text": "You could ask Claude to also cut in between shots like this with an overlay."
+  },
+  "opacity": 0.85,
+  "shot": "cut-in",
+  "note": ""
+ },
+ {
+  "id": "S02",
+  "cut": "main",
+  "kind": "overlay",
+  "start": 9.8,
+  "end": 13.0,
+  "what": "product",
+  "where": "right",
+  "title": "Screenshot with a highlight",
+  "scene": "screenshot",
+  "props": {
+   "src": "media/ui/sample-1.jpg",
+   "highlight": [
+    55,
+    30,
+    30,
+    30
+   ],
+   "highlightAt": 1.5
+  },
+  "opacity": 0.85,
+  "note": "Product screens can come from your screenshots, from Figma frames through the Figma MCP, or rendered by Claude from your product's own code."
+ },
+ {
+  "id": "S03",
+  "cut": "main",
+  "kind": "overlay",
+  "start": 13.4,
+  "end": 17.0,
+  "what": "product",
+  "where": "faded",
+  "title": "Click-through",
+  "scene": "click-through",
+  "props": {
+   "frames": [
+    "media/ui/sample-1.jpg",
+    "media/ui/sample-2.jpg"
+   ]
+  },
+  "opacity": 0.85,
+  "note": ""
+ },
+ {
+  "id": "S04",
+  "cut": "main",
+  "kind": "overlay",
+  "start": 17.0,
+  "end": 20.4,
+  "what": "animation",
+  "where": "full",
+  "title": "Kinetic text",
+  "scene": "kinetic-text",
+  "props": {
+   "lines": [
+    "Your words,",
+    "on the beat"
+   ]
+  },
+  "opacity": 1,
+  "note": ""
+ },
+ {
+  "id": "S05",
+  "cut": "main",
+  "kind": "overlay",
+  "start": 20.8,
+  "end": 24.2,
+  "what": "graphic",
+  "where": "right",
+  "title": "Stat",
+  "scene": "stat",
+  "props": {
+   "value": 87,
+   "suffix": "%",
+   "label": "a number worth showing"
+  },
+  "opacity": 0.85,
+  "note": ""
+ },
+ {
+  "id": "S06",
+  "cut": "main",
+  "kind": "overlay",
+  "start": 24.6,
+  "end": 28.8,
+  "what": "video",
+  "where": "faded",
+  "title": "B-roll goes here",
+  "scene": null,
+  "opacity": 0.85,
+  "note": "No scene yet, so it shows as a placeholder."
+ },
+ {
+  "id": "N01",
+  "cut": "main",
+  "kind": "note",
+  "start": 11.0,
+  "note": "Hold the highlight a beat longer.",
+  "audience": "videographer"
+ },
+ {
+  "id": "N02",
+  "cut": "main",
+  "kind": "note",
+  "start": 25.0,
+  "note": "Make this a stock clip of a busy office.",
+  "audience": "claude",
+  "claude": true
+ },
+ {
+  "id": "N03",
+  "cut": "main",
+  "kind": "note",
+  "start": 18.0,
+  "note": "Words should land on the beat of the music.",
+  "audience": "animator"
+ }
+]

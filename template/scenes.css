@@ -1,0 +1,69 @@
+/* Overlay geometry and starter scene styles. Sizes use container units so every scene scales with the stage. */
+
+/* ---------- overlay frames, by Where ---------- */
+.ov { position: absolute; inset: 0; }
+.ov .backdrop { position: absolute; inset: 0; background: #090d18; }
+.ov .frame { position: absolute; container-type: size; }
+.ov.where-around .frame { inset: 0; }
+.ov.where-faded .frame, .ov.where-full .frame { inset: 7% 9% 13%; display: grid; place-items: center; }
+.ov.where-right .frame { left: 54%; right: 3%; top: 4%; bottom: 4%; }
+.stage.wide .ov.where-right .frame { left: 47%; right: 2.5%; }
+.reframe-shade { position: absolute; inset: 0 0 0 46%; background: linear-gradient(90deg, rgba(5,7,12,0) 0%, rgba(5,7,12,.55) 18%, rgba(5,7,12,.7) 100%); opacity: 0; transition: opacity .45s; pointer-events: none; }
+.stage.reframe .reframe-shade { opacity: 1; }
+.stage.wide .reframe-shade { left: 40%; }
+
+.panel { container-type: inline-size; position: relative; aspect-ratio: var(--ar); }
+.ov.where-faded .panel, .ov.where-full .panel { width: min(100cqw, 100cqh * var(--ar)); }
+.ov.where-right .panel { position: absolute; left: 0; width: 100%; max-height: 100%; }
+.ov.where-around .panel { position: absolute; left: 4%; top: 12%; width: 30%; }
+
+/* ---------- placeholders (an overlay type with no scene built yet) ---------- */
+.ph {
+  position: absolute; inset: 0; border-radius: 1.6cqw; border: 0.3cqw dashed var(--c);
+  background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--c) 14%, rgba(9,13,24,.82)) 0 1.2cqw, rgba(9,13,24,.82) 1.2cqw 2.4cqw);
+  display: flex; flex-direction: column; justify-content: center; gap: 1.4cqw; padding: 5cqw; color: #f0f0f7;
+}
+.ph-kind { display: flex; align-items: center; gap: 1.6cqw; font: 600 3.6cqw/1 var(--font-ui); letter-spacing: .08em; text-transform: uppercase; color: var(--c); }
+.ph-kind svg { width: 5.4cqw; height: 5.4cqw; }
+.ph-title { font: 600 6.4cqw/1.15 var(--font-ui); letter-spacing: -0.01em; text-wrap: balance; }
+.ph-note { font: 400 3.6cqw/1.4 var(--font-ui); color: #c4c9d6; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+
+/* stage sticky for timeline notes */
+.stage-note {
+  position: absolute; left: 2.2%; top: 3.5%; max-width: 34%; background: var(--ac, #ffc46b); color: #10131c; border-radius: .5cqw;
+  padding: .8cqw 1.1cqw; font: 500 1.35cqw/1.35 var(--font-ui); box-shadow: 0 .6cqw 2cqw rgba(0,0,0,.35); z-index: 60;
+  display: flex; flex-direction: column; gap: .3cqw;
+}
+.stage-note .tag { font: 700 .95cqw/1 var(--font-mono); text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+
+/* ---------- starter scenes ---------- */
+/* title card */
+.tc-card { position: absolute; left: 5%; bottom: 17%; display: flex; gap: 1.1cqw; align-items: stretch; background: rgba(10,13,22,.86); padding: 1.3cqw 2cqw 1.3cqw 1.3cqw; border-radius: .6cqw; }
+.tc-bar { width: .45cqw; border-radius: .2cqw; background: var(--accent); }
+.tc-txt { display: flex; flex-direction: column; gap: .35cqw; }
+.tc-name { font: 600 2.3cqw/1.1 var(--font-ui); color: #fff; letter-spacing: -0.01em; }
+.tc-role { font: 400 1.45cqw/1.2 var(--font-ui); color: #c4c9d6; }
+
+/* screenshot window and click-through */
+.ss-win { position: absolute; inset: 0; border-radius: 1.4cqw; overflow: hidden; background: #0f1320; box-shadow: 0 2cqw 6cqw rgba(0,0,0,.45), 0 0 0 .15cqw rgba(255,255,255,.08); display: flex; flex-direction: column; }
+.ss-bar { height: 4.2cqw; flex: none; display: flex; align-items: center; gap: 1cqw; padding: 0 2cqw; background: #171c2b; }
+.ss-bar i { width: 1.3cqw; height: 1.3cqw; border-radius: 50%; background: #3a4157; }
+.ss-view { position: relative; flex: 1; overflow: hidden; }
+.ss-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: top left; transform-origin: 30% 20%; }
+.ss-missing { position: absolute; inset: 0; display: grid; place-items: center; color: #8b93a7; font: 500 3cqw/1.3 var(--font-mono); }
+.ss-hl { position: absolute; border: .5cqw solid var(--accent); border-radius: 1cqw; box-shadow: 0 0 0 100cqw rgba(5,7,12,.35); opacity: 0; }
+
+/* kinetic text */
+.kt { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1.5cqw; text-align: center; }
+.kt-line { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 2.4cqw; }
+.kt-w { display: inline-block; font: 600 9cqw/1.05 var(--font-ui); letter-spacing: -0.02em; color: #fff; opacity: 0; }
+
+/* stat count-up */
+.st { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 1.5cqw; }
+.st-num { font: 600 18cqw/1 var(--font-ui); letter-spacing: -0.03em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.st-lab { font: 500 4.4cqw/1.2 var(--font-ui); color: #e6e8f0; opacity: 0; }
+
+/* callout card */
+.co { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; gap: 3cqw; padding: 8cqw; border-radius: 3cqw; background: rgba(14,18,30,.92); box-shadow: 0 0 0 .3cqw rgba(255,255,255,.07), 0 3cqw 8cqw rgba(0,0,0,.4); }
+.co-kick { font: 600 4cqw/1.2 var(--font-ui); color: var(--accent); }
+.co-txt { font: 500 7cqw/1.25 var(--font-ui); color: #fff; letter-spacing: -0.01em; text-wrap: balance; }
